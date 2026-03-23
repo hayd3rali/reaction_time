@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>HCI Reaction Time Lab</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            text-align: center; 
+            margin-top: 50px; 
+            background-color: #f4f4f4;
+        }
+        .window {
+            background: white;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+            width: 600px;
+            margin: 0 auto;
+            padding: 40px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        #stimulus { 
+            font-size: 120px; 
+            font-weight: bold; 
+            margin: 40px 0; 
+            height: 150px;
+        }
+        .stats { 
+            margin-top: 30px; 
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            color: #333; 
+            display: flex;
+            justify-content: space-around;
+        }
+        .instructions { color: #666; font-size: 14px; }
+        .export-btn {
+            margin-top: 30px;
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #0056b3;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .export-btn:hover {
+            background-color: #004494;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="window">
+        <h2>Choice Reaction Time Task</h2>
+        <p class="instructions">Rest your fingers on <strong>'A'</strong> (Letters) and <strong>'L'</strong> (Numbers).<br>Press Space to reset the experiment.</p>
+        
+        <div id="stimulus"></div>
+        
+        <div class="stats">
+            <div>Trials: <span id="trials">0</span></div>
+            <div>Correct: <span id="correct">0</span></div>
+            <div>Avg RT: <span id="avgRT">0.00</span> ms</div>
+        </div>
+
+        <button class="export-btn" onclick="exportToCSV()">Export Data to CSV</button>
+    </div>
+
+    <script>
+        const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+        const digits = "0123456789".split("");
+        
+        let trials = 0;
+        let correct = 0;
+        let sumRT = 0.0;
+        let avgRT = 0.0;
+        let startTime = 0;
+        let expected = '';
+        let isWaitingForKey = false;
+        
+        // Array to store data for every single trial
+        let trialData = [];
+
+        function generateStimulus() {
+            let currentStimulus = '';
+            if (Math.random() < 0.5) {
+                currentStimulus = letters[Math.floor(Math.random() * letters.length)];
+                expected = 'a';
+            } else {
+                currentStimulus = digits[Math.floor(Math.random() * digits.length)];
+                expected = 'l';
+            }
+            
+            document.getElementById('stimulus').innerText = currentStimulus;
+            startTime = performance.now();
+            isWaitingForKey = true;
+        }
+
+        function updateDisplay() {
+            document.getElementById('trials').innerText = trials;
+            document.getElementById('correct').innerText = correct;
+            document.getElementById('avgRT').innerText = avgRT.toFixed(2);
+        }
+
+        document.addEventListener('keydown', function(event) {
+            const key = event.key.toLowerCase();
+
+            if (key === ' ') {
+                trials = 0;
+                correct = 0;
+                sumRT = 0.0;
+                avgRT = 0.0;
+                trialData = []; // Clear data on reset
+                updateDisplay();
+                generateStimulus();
+                return;
+            }
+
+            if (isWaitingForKey && (key === 'a' || key === 'l')) {
+                const endTime = performance.now();
+                const rt = endTime - startTime; 
+                isWaitingForKey = false; 
+
+                const isCorrect = (key === expected);
+                if (isCorrect) {
+                    correct++;
+                    sumRT += rt;
+                }
+                
+                trials++;
+                if (trials > 0) {
+                    avgRT = sumRT / trials; 
+                }
+
+                // Log the trial data
+                trialData.push({
+                    trialNumber: trials,
+                    stimulus: document.getElementById('stimulus').innerText,
+                    expectedKey: expected,
+                    pressedKey: key,
+                    reactionTimeMs: rt.toFixed(2),
+                    correct: isCorrect
+                });
+
+                updateDisplay();
+                
+                document.getElementById('stimulus').innerText = ""; 
+                setTimeout(generateStimulus, 500); 
+            }
+        });
+
+        // Function to export the logged data to a CSV file
+        function exportToCSV() {
+            if (trialData.length === 0) {
+                alert("Complete a few trials first!");
+                return;
+            }
+
+            let csvContent = "data:text/csv;charset=utf-8,";
+            // Create headers
+            csvContent += "Trial,Stimulus,Expected Key,Pressed Key,Reaction Time (ms),Correct\n";
+
+            // Add rows
+            trialData.forEach(function(row) {
+                let rowString = `${row.trialNumber},${row.stimulus},${row.expectedKey},${row.pressedKey},${row.reactionTimeMs},${row.correct}`;
+                csvContent += rowString + "\n";
+            });
+
+            // Trigger download
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "reaction_time_lab_results.csv");
+            document.body.appendChild(link); // Required for Firefox
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
